@@ -110,8 +110,8 @@ class TTS(commands.Cog):
         # Load Piper voices
         self.load_voices_from_source(get_piper_voices, "Piper")
 
-        # Load Fish voices
-        self.load_voices_from_source(get_fish_voices, "Fish TTS")
+        # Load plomtts voices
+        self.load_voices_from_source(get_fish_voices, "PlomTTS")
 
     def get_voice_by_name(self, name: str) -> Voice | None:
         """Get a voice by name, case insensitive."""

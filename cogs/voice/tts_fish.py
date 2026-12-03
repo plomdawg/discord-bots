@@ -93,7 +93,7 @@ def get_fish_voices() -> List[Voice]:
         Voice(
             name=v.name,
             generator=FishSpeechGenerator(v.name),
-            category="Fish",
+            category="PlomTTS",
             avatar=(
                 PLOMTTS_ENDPOINT + quote(v.avatar_url) if v.avatar_url else ""
             ),

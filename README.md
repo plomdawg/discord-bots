@@ -18,7 +18,7 @@ A collection of Discord bots with shared functionality, built using discord.py. 
 ### Voicebot
 - AI Text-to-speech capabilities with multiple voice options:
   - Piper voices
-  - Fish TTS voices
+  - PlomTTS voices
   - ElevenLabs voices
 - AI Image Generation using Gemini:
   - Generate images from text prompts
