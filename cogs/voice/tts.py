@@ -294,7 +294,7 @@ class TTS(commands.Cog):
         text = (
             f"Usage: `{self.bot.prefix}[text]` or `{self.bot.prefix}[voice] [text]`\n\n"
             f"{bold('Voice effects')} — drop tags in `[brackets]` anywhere in your text to "
-            "control emotion, tone, and prosody (powered by Fish Audio S2):\n"
+            "control emotion, tone, and prosody:\n"
             " Emotion: `[laugh]` `[whispers]` `[super happy]` `[sad]` `[angry]` `[crying]` `[sigh]`\n"
             " Tone: `[whisper in small voice]` `[professional broadcast tone]` `[shouting]`\n"
             " Prosody: `[pitch up]` `[slow down]` `[speed up]`\n"
