@@ -1,5 +1,6 @@
 import pathlib
 import random
+import re
 import time
 from typing import TYPE_CHECKING
 
@@ -138,52 +139,80 @@ class TTS(commands.Cog):
             voice = random.Random(message.id).choice(list(self.voices))
             return voice, ""
 
-        # Try matching with increasing number of words (up to the full voice name length)
-        best_match = None
-        best_words_matched = 0
-
-        for voice in self.voices:
-            voice_words = voice.name.lower().split()
-
-            # Try matching from 1 word up to the length of the voice name or available words
-            max_words_to_try = min(len(voice_words), len(words))
-
-            for num_words in range(1, max_words_to_try + 1):
-                user_phrase = " ".join(words[:num_words]).lower()
-
-                # Check if this phrase matches any part of the voice name
-                if any(
-                    user_phrase in " ".join(voice_words[i : i + num_words])
-                    for i in range(len(voice_words) - num_words + 1)
-                ):
-                    # Prefer longer matches
-                    if num_words > best_words_matched:
-                        best_match = voice
-                        best_words_matched = num_words
-
-        # If we found a match with at least 3 characters, use it and strip the matched words
-        if best_match and len("".join(words[:best_words_matched])) >= 3:
-            if len(words) > best_words_matched:
-                cleaned_text = " ".join(words[best_words_matched:]).strip()
-            else:
-                cleaned_text = ""  # All words were part of the voice name
+        best_match, best_words_matched = self._match_leading_words(words)
+        if best_match:
+            cleaned_text = " ".join(words[best_words_matched:]).strip()
             return best_match, cleaned_text
 
         # No match found, return random voice and original text
         voice = random.Random(message.id).choice(list(self.voices))
         return voice, content_without_prefix
 
+    # Words that never select a voice on their own ("the quick fox" must not pick a voice).
+    _NAME_STOPWORDS = {"of", "the", "and", "to", "a"}
+
+    @staticmethod
+    def _norm_word(word: str) -> str:
+        """Lowercase and drop punctuation, so `Nature's` == `natures` and `Anti-Mage` == `antimage`."""
+        return re.sub(r"[^a-z0-9]", "", word.lower())
+
+    def _match_leading_words(self, words: "list[str]") -> "tuple[Voice | None, int]":
+        """Match the first N words against whole words of a voice name.
+
+        Returns (voice, words_consumed), or (None, 0). Matching is on whole words only
+        (a substring match let ordinary words like "the"/"can"/"one" pick a voice), ignoring
+        punctuation and spacing, so `anti mage`, `antimage` and `natures prophet` all work.
+        Rules:
+          - more matched words wins; on a tie the full name beats a partial one, then the
+            first voice in list order (so `pudge` is Pudge, not `Pudge - The Toy Butcher`)
+          - one word alone only matches the part of a name before " - " (persona names such
+            as `One True King` need two or more words), and never a stopword
+          - under 3 characters only matches a complete name (`io`)
+        """
+        user = [self._norm_word(w) for w in words[:8]]
+        best = None  # (words_matched, is_full_name, voice)
+        for voice in self.voices:
+            base_words = len(
+                [w for w in voice.name.split(" - ")[0].split() if self._norm_word(w)]
+            )
+            name_words = [n for n in (self._norm_word(w) for w in voice.name.split()) if n]
+            full = "".join(name_words)
+            for count in range(1, len(user) + 1):
+                key = "".join(user[:count])
+                if not key or not user[count - 1]:
+                    continue
+                is_full = key == full
+                if not is_full:
+                    if len(key) < 3 or key in self._NAME_STOPWORDS:
+                        continue
+                    hit = False
+                    for i in range(len(name_words)):
+                        for j in range(i + 1, len(name_words) + 1):
+                            if "".join(name_words[i:j]) != key:
+                                continue
+                            # A single typed word may only hit the hero/base part.
+                            if count == 1 and j > base_words:
+                                continue
+                            hit = True
+                    if not hit:
+                        continue
+                rank = (count, is_full)
+                if best is None or rank > best[:2]:
+                    best = (count, is_full, voice)
+        if best is None:
+            return None, 0
+        return best[2], best[0]
+
     def _match_voice_by_name(self, name: str) -> "Voice | None":
-        """Resolve a voice-name string to a Voice (exact, else substring). None if no match."""
+        """Resolve a voice-name string to a Voice (exact, else whole-word match). None if no match."""
         name_l = name.strip().lower()
-        if len(name_l) < 3:
-            return None
-        for voice in self.voices:  # exact match wins
+        for voice in self.voices:  # exact match wins, even for short names like "Io"
             if voice.name.lower() == name_l:
                 return voice
-        for voice in self.voices:  # else first name containing the phrase
-            if name_l in voice.name.lower():
-                return voice
+        words = name_l.split()
+        voice, count = self._match_leading_words(words)
+        if voice and count == len(words):
+            return voice
         return None
 
     def parse_dialogue(
