@@ -1,4 +1,3 @@
-import pathlib
 import random
 from typing import TYPE_CHECKING
 
@@ -113,17 +112,16 @@ class Messaging(commands.Cog):
         return embed
 
     async def _send_embed(
-        self, channel, embed: discord.Embed, ephemeral: bool = False, file=None
+        self, channel, embed: discord.Embed, ephemeral: bool = False
     ) -> discord.Message:
         """Sends a single embed message to the channel."""
-        extra = {"file": file} if file is not None else {}
         if type(channel) == discord.interactions.Interaction:
             response = await channel.response.send_message(
-                embed=embed, ephemeral=ephemeral, **extra
+                embed=embed, ephemeral=ephemeral
             )
             assert isinstance(response.resource, discord.Message)
             return response.resource
-        return await channel.send(embed=embed, **extra)
+        return await channel.send(embed=embed)
 
     def _split_text_into_chunks(self, text: str) -> list[str]:
         """Splits text into chunks that fit within Discord's message length limit."""
@@ -165,7 +163,6 @@ class Messaging(commands.Cog):
         title=None,
         thumbnail=None,
         ephemeral=False,
-        thumbnail_file=None,
     ):
         """Sends a message to a channel, and returns the discord.Message of the sent message.
 
@@ -188,16 +185,7 @@ class Messaging(commands.Cog):
             )
             if text is not None:
                 embed.description = text
-            # A local image (path) is uploaded with the message and used as the thumbnail.
-            file = None
-            if thumbnail_file is not None:
-                try:
-                    name = "thumbnail" + pathlib.Path(thumbnail_file).suffix.lower()
-                    file = discord.File(thumbnail_file, filename=name)
-                    embed.set_thumbnail(url=f"attachment://{name}")
-                except OSError:
-                    file = None
-            return await self._send_embed(channel, embed, ephemeral, file=file)
+            return await self._send_embed(channel, embed, ephemeral)
 
         # Handle long text by splitting into chunks
         chunks = self._split_text_into_chunks(text)
@@ -296,12 +284,6 @@ class Messaging(commands.Cog):
                 # Update thumbnail if provided
                 if thumbnail:
                     embed.set_thumbnail(url=thumbnail)
-                elif message.attachments and embed.thumbnail and embed.thumbnail.url:
-                    # The thumbnail was uploaded with the message. Point back at the
-                    # attachment, or the edit detaches it and it renders as a loose file.
-                    for attachment in message.attachments:
-                        if attachment.filename.startswith("thumbnail."):
-                            embed.set_thumbnail(url=f"attachment://{attachment.filename}")
 
                 # Update subtitle field if either is provided
                 if subtitle or subtext:

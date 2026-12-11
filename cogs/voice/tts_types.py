@@ -38,15 +38,12 @@ class Voice:
         category: str,
         generator: TTSGenerator,
         avatar: str = "",
-        avatar_path: "pathlib.Path | None" = None,
         description: str = "",
     ):
         self.name = name
         self.category = category
         self.generator = generator
         self.avatar = avatar
-        # Local image file; uploaded with the embed when the URL isn't public.
-        self.avatar_path = avatar_path
         self.description = description
 
     def calculate_cost(self, text: str) -> str:
