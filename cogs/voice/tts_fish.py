@@ -8,6 +8,8 @@ from pydub import AudioSegment, effects
 from cogs.voice.tts_types import TTSGenerator, Voice
 
 PLOMTTS_ENDPOINT = "http://192.168.8.175:8420"
+# ../plomtts/voices, bind-mounted by docker-compose.
+VOICES_DIR = pathlib.Path("/app/models")
 
 
 def _boost_file(path: pathlib.Path) -> None:
@@ -85,6 +87,19 @@ class FishSpeechGenerator(TTSGenerator):
         return "$0"  # local TTS generation
 
 
+def _local_avatar(voice_name: str) -> "pathlib.Path | None":
+    """The voice's avatar image in the bind-mounted voices dir, if it has one.
+
+    The plomtts avatar URL is LAN-only, so Discord can't fetch it as an embed thumbnail;
+    the file is uploaded with the message instead.
+    """
+    for ext in ("png", "jpg", "jpeg"):
+        path = VOICES_DIR / voice_name / f"{voice_name}.{ext}"
+        if path.is_file():
+            return path
+    return None
+
+
 def get_fish_voices() -> List[Voice]:
     """Get the voices from the plomtts server."""
     client = TTSClient(PLOMTTS_ENDPOINT)
@@ -97,6 +112,7 @@ def get_fish_voices() -> List[Voice]:
             avatar=(
                 PLOMTTS_ENDPOINT + quote(v.avatar_url) if v.avatar_url else ""
             ),
+            avatar_path=_local_avatar(v.name),
         )
         for v in voice_list.voices
     ]

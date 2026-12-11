@@ -429,7 +429,12 @@ class TTS(commands.Cog):
                 title=f"{voice.name} 🗣️",
                 text=quoted_text(text),
                 color=discord.Color.light_gray(),
-                thumbnail=voice.avatar or None,
+                thumbnail=(
+                    None
+                    if getattr(voice, "avatar_path", None)
+                    else voice.avatar or None
+                ),
+                thumbnail_file=getattr(voice, "avatar_path", None),
                 footer=footer,
                 footer_icon=footer_icon,
             )
