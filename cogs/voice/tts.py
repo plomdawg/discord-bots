@@ -316,34 +316,54 @@ class TTS(commands.Cog):
             original = self.replay_map.get(reaction.message.id, reaction.message)
             await self.handle_message_tts(original, user)
 
-    async def send_help(self, channel):
-        """Send the help message to the channel."""
-        categories = set(voice.category for voice in self.voices)
-        line = "-----------\n"
-        text = (
-            f"Usage: `{self.bot.prefix}[text]` or `{self.bot.prefix}[voice] [text]`\n\n"
-            f"{bold('Voice effects')} — drop tags in `[brackets]` anywhere in your text to "
-            "control emotion, tone, and prosody:\n"
-            " Emotion: `[laugh]` `[whispers]` `[super happy]` `[sad]` `[angry]` `[crying]` `[sigh]`\n"
-            " Tone: `[whisper in small voice]` `[professional broadcast tone]` `[shouting]`\n"
-            " Prosody: `[pitch up]` `[slow down]` `[speed up]`\n"
-            "Tags are free-form — describe any style you want. Example: "
-            f"`{self.bot.prefix}Oh no... [whispers] they're coming.`\n\n"
-            f"{bold('Multi-voice')} — make voices talk to each other with "
-            "`Voice: line | Voice: line` (up to 5 voices, one natural conversation):\n"
-            f"`{self.bot.prefix}Kratos: Boy! | Sam: [laugh] Hi there | Kratos: bye`\n\n"
-        )
-        for category in sorted(categories):
-            text += f"{bold(category)} voices:\n"
-            for voice in sorted(self.voices, key=lambda v: v.name):
-                if voice.category == category:
-                    text += f" {code(voice.name)}"
-            text += "\n"
-            text += line
+    def _dota_hero_names(self) -> "set[str]":
+        """Lowercased Dota hero names (from dotabase), used to fold hero voices in the help."""
+        if getattr(self, "_dota_heroes", None) is None:
+            try:
+                from dotabase import Hero, dotabase_session
 
-        text = text[: -len(line)]  # Remove the last line break.
+                self._dota_heroes = {
+                    hero.localized_name.lower()
+                    for hero in dotabase_session().query(Hero)
+                }
+            except Exception:  # dotabase missing/broken: just list every voice
+                self._dota_heroes = set()
+        return self._dota_heroes
+
+    def _is_dota_voice(self, voice: "Voice") -> bool:
+        """True for a hero voice (`Pudge`) or one of its personas (`Pudge - The Toy Butcher`)."""
+        return voice.name.split(" - ")[0].lower() in self._dota_hero_names()
+
+    async def send_help(self, channel):
+        """Send the help message to the channel.
+
+        Kept well under one embed (2048 chars): the ~160 Dota hero voices are summarised
+        in one line instead of listed, since listing them split the message mid-name.
+        """
+        prefix = self.bot.prefix
+        text = (
+            f"🗣️ {bold('Usage')}: `{prefix}[text]` or `{prefix}[voice] [text]`\n\n"
+            f"🎭 {bold('Effects')}: put tags in `[brackets]` anywhere, e.g. `[laugh]` "
+            "`[whispers]` `[angry]` `[shouting]` `[slow down]`. Any description works.\n"
+            f"`{prefix}Oh no... [whispers] they're coming.`\n\n"
+            f"💬 {bold('Multi-voice')}: `Voice: line | Voice: line` (up to 5 voices)\n"
+            f"`{prefix}Kratos: Boy! | Sam: [laugh] Hi there | Kratos: bye`\n\n"
+        )
+
+        dota = [voice for voice in self.voices if self._is_dota_voice(voice)]
+        if dota:
+            text += (
+                f"🎮 {bold('Dota 2')}: any hero by name ({len(dota)} voices), e.g. "
+                f"`{prefix}pudge fresh meat`. Personas too: `{prefix}toy butcher hi`\n\n"
+            )
+
+        others = [voice for voice in self.voices if not self._is_dota_voice(voice)]
+        for category in sorted(set(voice.category for voice in others)):
+            names = sorted(v.name for v in others if v.category == category)
+            text += f"🎙️ {bold(category)}: " + " ".join(code(n) for n in names) + "\n"
+
         await self.bot.messaging.send_embed(
-            channel, text=text, color=discord.Color.dark_purple()
+            channel, text=text.rstrip(), color=discord.Color.dark_purple()
         )
 
     async def handle_message_tts(self, message: discord.Message, user):
