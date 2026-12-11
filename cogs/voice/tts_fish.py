@@ -8,6 +8,9 @@ from pydub import AudioSegment, effects
 from cogs.voice.tts_types import TTSGenerator, Voice
 
 PLOMTTS_ENDPOINT = "http://192.168.8.175:8420"
+# Avatars are embed thumbnails, which Discord's servers fetch: they need a public URL,
+# not the LAN endpoint. Caddy serves GET /voices/<id>/avatar on this host without login.
+PLOMTTS_PUBLIC_URL = "https://tts.plom.one"
 
 
 def _boost_file(path: pathlib.Path) -> None:
@@ -95,7 +98,7 @@ def get_fish_voices() -> List[Voice]:
             generator=FishSpeechGenerator(v.name),
             category="PlomTTS",
             avatar=(
-                PLOMTTS_ENDPOINT + quote(v.avatar_url) if v.avatar_url else ""
+                PLOMTTS_PUBLIC_URL + quote(v.avatar_url) if v.avatar_url else ""
             ),
         )
         for v in voice_list.voices
