@@ -9,6 +9,7 @@ from discord.ext import commands
 
 from cogs.audio.types import AudioPlayer, AudioQueue, RepeatMode
 from cogs.audio.utils import format_duration, volume_bar
+from cogs.common import theme
 from cogs.music.music_source import MusicSource
 
 if TYPE_CHECKING:
@@ -80,7 +81,7 @@ class MusicPlayer(AudioPlayer):
         # Send the new message
         self.np_message = await self.bot.messaging.send_embed(
             channel=text_channel,
-            color=0xFF69B4,
+            color=theme.MUSIC,
             title="Now Playing ♫",
             text=link,
             thumbnail=track.thumbnail,
@@ -125,7 +126,7 @@ class MusicPlayer(AudioPlayer):
         # Send the new message
         self.volume_message = await self.bot.messaging.send_embed(
             channel,
-            color=0x22FF33,
+            color=theme.QUEUE,
             title=f"Current volume: {round(self.volume * 100)}%",
             text=volume_bar(self.volume),
         )

@@ -7,6 +7,7 @@ This replaced the Gemini image API, whose free-tier model was deprecated and who
 replacement (gemini-2.5-flash-image) is paid-only.
 """
 
+import asyncio
 import base64
 import glob
 import math
@@ -30,6 +31,17 @@ IMAGE_DIRECTORY.mkdir(parents=True, exist_ok=True)
 FORGE_ENDPOINT = "http://192.168.8.175:7860"
 # Default checkpoint (see services/forge/data/models/Stable-diffusion/).
 DEFAULT_MODEL = "Juggernaut-XL-v9"
+
+
+def _fetch_avatar_bytes(url: str) -> bytes:
+    """Download an avatar from the Discord CDN with a hard timeout.
+
+    Raises on any failure (timeout, connection error, non-2xx status) so the
+    caller can report a friendly error instead of hanging the event loop.
+    """
+    response = requests.get(url, timeout=30)
+    response.raise_for_status()
+    return response.content
 
 
 if TYPE_CHECKING:
@@ -60,6 +72,37 @@ class Forge(commands.Cog):
         if isinstance(e, requests.Timeout):
             return "image generation timed out"
         return str(e)
+
+    async def _fetch_avatar(
+        self, interaction: discord.Interaction, user: discord.Member
+    ) -> Optional[bytes]:
+        """Fetch a user's avatar bytes without blocking the event loop.
+
+        On any failure, replies with a fixed friendly error (no details) and
+        returns ``None`` so the calling command can abort.
+        """
+        try:
+            return await asyncio.to_thread(
+                _fetch_avatar_bytes, user.display_avatar.url
+            )
+        except Exception as e:
+            self.log(
+                f"Avatar fetch failed for {user.display_name} "
+                f"({user.display_avatar.url}): {e.__class__.__name__}"
+            )
+            text = f"could not fetch {user.display_name}'s avatar — try again"
+            try:
+                await self.bot.messaging.send_error(interaction, text=text)
+            except Exception:
+                try:
+                    await self.bot.messaging.send_error(
+                        interaction.channel, text=text
+                    )
+                except Exception:
+                    self.log(
+                        "Could not deliver avatar fetch error to the channel."
+                    )
+            return None
 
     def generate_image(
         self,
@@ -171,7 +214,9 @@ class Forge(commands.Cog):
         self.log(
             f"Generating chad image of {user.display_name}: {user.display_avatar.url}"
         )
-        image_bytes = requests.get(user.display_avatar.url).content
+        image_bytes = await self._fetch_avatar(interaction, user)
+        if image_bytes is None:
+            return
 
         # Create a prompt that incorporates the avatar and asks for a chad style image
         prompt = "Generate a image in the same artstyle of this avatar as a gigachad. Personify the avatar with a more muscular body. Use details from the avatar to make the body match the avatar. The outfit and accessories should be similar to the avatar, but designed to show off the muscles. IMPORTANT: Maintain the exact same gender as shown in the avatar - if the avatar appears feminine, keep it feminine; if masculine, keep it masculine. Do not alter or change the gender presentation of the face in any way."
@@ -190,7 +235,9 @@ class Forge(commands.Cog):
     @app_commands.describe(user="The user to generate a troll image of.")
     async def troll(self, interaction: discord.Interaction, user: discord.Member):
         """Generate a troll image with local AI."""
-        image_bytes = requests.get(user.display_avatar.url).content
+        image_bytes = await self._fetch_avatar(interaction, user)
+        if image_bytes is None:
+            return
 
         await self.handle_image_generation(
             interaction=interaction,
@@ -212,7 +259,9 @@ class Forge(commands.Cog):
         self.log(
             f"Generating remix image of {user.display_name}: {user.display_avatar.url} with prompt: {prompt}"
         )
-        image_bytes = requests.get(user.display_avatar.url).content
+        image_bytes = await self._fetch_avatar(interaction, user)
+        if image_bytes is None:
+            return
 
         await self.handle_image_generation(
             interaction=interaction,

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, List, Optional
 import discord
 
 from cogs.audio.utils import format_duration
+from cogs.common import theme
 
 if TYPE_CHECKING:
     from bot import DiscordBot
@@ -212,7 +213,7 @@ class AudioQueue:
         self.queue_message = None
 
         # Send the new message
-        embed = discord.Embed(color=0x22FF33, title="Song Queue ♫")
+        embed = discord.Embed(color=theme.QUEUE, title="Song Queue ♫")
         embed.description = self.format_queue()
         self.queue_message = await channel.send(embed=embed)
 

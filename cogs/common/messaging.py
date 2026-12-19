@@ -4,6 +4,8 @@ from typing import TYPE_CHECKING
 import discord
 from discord.ext import commands
 
+from cogs.common import theme
+
 if TYPE_CHECKING:
     from bot import DiscordBot
 
@@ -170,7 +172,7 @@ class Messaging(commands.Cog):
         message is split up into chunks. The first message will have the title and thumbnail,
         and only the last message will have the footer. Returns the last message sent.
         """
-        color = color or random.randint(0, 0xFFFFFF)
+        color = color or random.randint(0, theme.RANDOM_MAX)
 
         # If the text is short enough to fit into one message, create and send a single embed
         if text is None or len(text) <= MAX_MSG_LENGTH:
@@ -309,7 +311,7 @@ class Messaging(commands.Cog):
 
             for i, chunk in enumerate(chunks):
                 embed = discord.Embed(
-                    color=color or random.randint(0, 0xFFFFFF), description=chunk
+                    color=color or random.randint(0, theme.RANDOM_MAX), description=chunk
                 )
 
                 # First message gets title and thumbnail

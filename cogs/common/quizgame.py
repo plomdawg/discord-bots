@@ -22,6 +22,8 @@ from typing import Callable, Dict, List, Optional
 import discord
 from discord.ext import commands
 
+from cogs.common import theme
+
 # Answers shorter than this are matched exactly - a single typo in a 4-letter
 # name blows past any sane similarity ratio anyway, and loosening it there just
 # lets neighbouring answers win.
@@ -442,13 +444,13 @@ class BaseQuizCog(commands.Cog):
         quiz = self.quizzes.get(channel.id)
         if quiz is not None and quiz.in_progress:
             await self.bot.messaging.send_embed(
-                channel, text="A quiz is in progress!", color=0xFF0000
+                channel, text="A quiz is in progress!", color=theme.ERROR
             )
             return
 
         if not self.questions:
             await self.bot.messaging.send_embed(
-                channel, text="No questions are loaded!", color=0xFF0000
+                channel, text="No questions are loaded!", color=theme.ERROR
             )
             return
 

@@ -2,6 +2,8 @@ import discord
 from discord import Embed, app_commands
 from discord.ext import commands
 
+from cogs.common import theme
+
 command_list = """
 `/quiz` - *Play the Shopkeeper's quiz*
 `/gold` - *Check your gold balance*
@@ -38,7 +40,7 @@ class Help(commands.Cog):
         embed = Embed()
         embed.add_field(name="Commands", value=command_list, inline=False)
         embed.add_field(name="Examples", value=example_list, inline=False)
-        embed.color = 0xFF0000
+        embed.color = theme.HELP
         await interaction.response.send_message(embed=embed)
 
 
